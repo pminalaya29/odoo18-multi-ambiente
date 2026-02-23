@@ -1,0 +1,505 @@
+========================================
+ARQUITECTURA DEL PROYECTO ODOO 18
+========================================
+Boson Innovation - Multi-Ambiente
+Fecha: 2026-02-23
+
+========================================
+1. VISIÓN GENERAL
+========================================
+
+Sistema de gestión empresarial basado en Odoo 18 Community
+con 3 ambientes completamente aislados:
+
+┌─────────────────────────────────────────────────────────┐
+│                    INTERNET                             │
+└──────────────────┬──────────────────────────────────────┘
+                   │
+         ┌─────────▼─────────┐
+         │   FIREWALL VPS    │ (Contabo)
+         │ Puerto 80, 443    │
+         └─────────┬─────────┘
+                   │
+         ┌─────────▼─────────┐
+         │   UFW Firewall    │ (Local)
+         │ 22, 80, 443       │
+         └─────────┬─────────┘
+                   │
+         ┌─────────▼─────────┐
+         │  NGINX (Port 80)  │ SSL Termination
+         │  Reverse Proxy    │
+         └─────┬───┬───┬─────┘
+               │   │   │
+    ┌──────────┘   │   └──────────┐
+    │              │              │
+┌───▼────┐   ┌────▼───┐   ┌─────▼───┐
+│ DEV    │   │ TEST   │   │ PROD    │
+│ :8069  │   │ :8070  │   │ :8071   │
+│ :8072  │   │ :8073  │   │ :8074   │
+└───┬────┘   └────┬───┘   └─────┬───┘
+    │              │              │
+    └──────────────┼──────────────┘
+                   │
+         ┌─────────▼─────────┐
+         │  PostgreSQL 15    │
+         │  (Unix Socket)    │
+         │  User: odoo       │
+         └───────────────────┘
+
+
+========================================
+2. COMPONENTES DEL SISTEMA
+========================================
+
+A. SISTEMA OPERATIVO
+--------------------
+- Debian 12 (Bookworm)
+- Kernel: Linux 6.1+
+- Arquitectura: x86_64
+
+B. BASE DE DATOS
+----------------
+- PostgreSQL 15
+- Usuario: odoo (superuser)
+- Conexión: Unix Socket (db_host = False)
+- Autenticación: Trust (local)
+- Ubicación: /var/lib/postgresql/15/main
+
+C. APLICACIÓN
+-------------
+- Odoo 18.0 Community Edition
+- Python: 3.11.2
+- Virtual Environment: /opt/odoo/venv
+- Código fuente: /opt/odoo/odoo18
+- Usuario del sistema: odoo
+
+D. SERVIDOR WEB
+---------------
+- Nginx 1.22+
+- SSL/TLS: Let's Encrypt
+- Renovación automática: certbot.timer
+
+E. FIREWALL
+-----------
+- Local: UFW (Uncomplicated Firewall)
+- Proveedor: Contabo VPS Firewall
+
+
+========================================
+3. ESTRUCTURA DE DIRECTORIOS
+========================================
+
+/opt/odoo/
+├── odoo18/                      # Código fuente de Odoo
+│   ├── odoo-bin                # Ejecutable principal
+│   ├── addons/                 # Módulos estándar
+│   ├── odoo/                   # Core de Odoo
+│   └── requirements.txt        # Dependencias Python (modificado)
+│
+├── venv/                       # Entorno virtual Python
+│   ├── bin/
+│   │   ├── python3
+│   │   └── pip
+│   └── lib/python3.11/
+│       └── site-packages/
+│           └── gevent/
+│               └── events.py   # (PARCHEADO)
+│
+├── dev/                        # Ambiente Desarrollo
+│   └── odoo.conf               # Configuración dev
+│
+├── test/                       # Ambiente Testing
+│   └── odoo.conf               # Configuración test
+│
+├── prod/                       # Ambiente Producción
+│   └── odoo.conf               # Configuración prod
+│
+└── MASTER_PASSWORDS.txt        # Contraseñas maestras (600)
+
+/var/log/odoo/
+├── odoo-dev.log                # Logs desarrollo
+├── odoo-test.log               # Logs testing
+└── odoo-prod.log               # Logs producción
+
+/etc/systemd/system/
+├── odoo-dev.service            # Servicio systemd dev
+├── odoo-test.service           # Servicio systemd test
+└── odoo-prod.service           # Servicio systemd prod
+
+/etc/nginx/
+├── sites-available/
+│   ├── odoo-dev                # Config Nginx dev
+│   ├── odoo-test               # Config Nginx test
+│   └── odoo-prod               # Config Nginx prod
+└── sites-enabled/
+    ├── odoo-dev -> ../sites-available/odoo-dev
+    ├── odoo-test -> ../sites-available/odoo-test
+    └── odoo-prod -> ../sites-available/odoo-prod
+
+/etc/letsencrypt/
+├── live/
+│   ├── dev.bosoninnovation.com/
+│   │   ├── cert.pem
+│   │   ├── chain.pem
+│   │   ├── fullchain.pem
+│   │   └── privkey.pem
+│   ├── test.bosoninnovation.com/
+│   └── prod.bosoninnovation.com/
+└── renewal/
+    ├── dev.bosoninnovation.com.conf
+    ├── test.bosoninnovation.com.conf
+    └── prod.bosoninnovation.com.conf
+
+
+========================================
+4. CONFIGURACIÓN DE AMBIENTES
+========================================
+
+DESARROLLO (dev.bosoninnovation.com)
+------------------------------------
+Puerto HTTP:        8069
+Puerto Longpolling: 8072
+Workers:            2
+Log Level:          info
+DB Filter:          ^%d$ (devbosoninnovationcom)
+Uso:                Desarrollo y pruebas diarias
+
+TESTING (test.bosoninnovation.com)
+----------------------------------
+Puerto HTTP:        8070
+Puerto Longpolling: 8073
+Workers:            2
+Log Level:          info
+DB Filter:          ^%d$ (testbosoninnovationcom)
+Uso:                Testing de nuevas funcionalidades
+
+PRODUCCIÓN (prod.bosoninnovation.com)
+-------------------------------------
+Puerto HTTP:        8071
+Puerto Longpolling: 8074
+Workers:            4
+Log Level:          warn
+DB Filter:          ^%d$ (prodbosoninnovationcom)
+Uso:                Datos reales, clientes finales
+
+
+========================================
+5. FLUJO DE PETICIONES
+========================================
+
+1. Cliente → https://dev.bosoninnovation.com
+2. DNS → 176.57.188.216 (IP del VPS)
+3. Firewall VPS → Permite puerto 443
+4. UFW → Permite puerto 443
+5. Nginx (puerto 443) → Recibe petición HTTPS
+6. Nginx → Verifica certificado SSL
+7. Nginx → Proxy pass a http://127.0.0.1:8069
+8. Odoo Dev (puerto 8069) → Procesa petición
+9. Odoo → Consulta PostgreSQL via Unix Socket
+10. PostgreSQL → Retorna datos
+11. Odoo → Renderiza respuesta
+12. Nginx → Envía respuesta HTTPS al cliente
+
+
+========================================
+6. PUERTOS Y SERVICIOS
+========================================
+
+Puerto │ Servicio          │ Binding      │ Acceso
+───────┼───────────────────┼──────────────┼────────────
+22     │ SSH               │ 0.0.0.0      │ Externo
+80     │ HTTP (Nginx)      │ 0.0.0.0      │ Externo
+443    │ HTTPS (Nginx)     │ 0.0.0.0      │ Externo
+5432   │ PostgreSQL        │ Unix Socket  │ Local
+8069   │ Odoo Dev          │ 127.0.0.1    │ Solo Nginx
+8070   │ Odoo Test         │ 127.0.0.1    │ Solo Nginx
+8071   │ Odoo Prod         │ 127.0.0.1    │ Solo Nginx
+8072   │ Odoo Dev LP       │ 127.0.0.1    │ Solo Nginx
+8073   │ Odoo Test LP      │ 127.0.0.1    │ Solo Nginx
+8074   │ Odoo Prod LP      │ 127.0.0.1    │ Solo Nginx
+
+LP = LongPolling (WebSocket para notificaciones en tiempo real)
+
+
+========================================
+7. SEGURIDAD
+========================================
+
+CAPA 1: Firewall del Proveedor (Contabo)
+- Solo permite puertos 22, 80, 443
+- Filtrado de paquetes a nivel de red
+- Protección DDoS básica
+
+CAPA 2: UFW (Firewall Local)
+- Reglas específicas para 22, 80, 443
+- Bloquea acceso directo a puertos de Odoo
+- Estado: Activo
+
+CAPA 3: Nginx
+- SSL/TLS con certificados Let's Encrypt
+- TLS 1.2 y 1.3 únicamente
+- Proxy pass solo a localhost
+- Headers de seguridad
+
+CAPA 4: Odoo
+- Interface binding: 127.0.0.1 (no 0.0.0.0)
+- Contraseñas maestras únicas por ambiente
+- db_filter por dominio
+- proxy_mode = True
+
+CAPA 5: PostgreSQL
+- Conexión Unix Socket (no TCP/IP)
+- Usuario dedicado 'odoo'
+- Autenticación local trust
+- Sin acceso remoto
+
+
+========================================
+8. CORRECCIONES APLICADAS
+========================================
+
+A. Python y Dependencias
+-------------------------
+✓ cbor2: 5.4.2 → 5.6.4
+  Razón: Incompatibilidad con Python 3.11
+  Archivo: /opt/odoo/odoo18/requirements.txt
+
+✓ gevent: Parche aplicado
+  Razón: Problema con pkg_resources entry points
+  Archivo: /opt/odoo/venv/lib/python3.11/site-packages/gevent/events.py
+  Cambio: Desactivado iter_entry_points, función dummy
+
+✓ setuptools: Instalado en venv
+  Razón: Requerido por build de paquetes
+
+✓ gevent version: 24.2.1
+  Razón: Versión compatible con Python 3.11
+
+B. PostgreSQL
+-------------
+✓ Conexión: Unix Socket (db_host = False)
+  Razón: Más seguro y rápido que TCP/IP
+
+✓ Autenticación: trust para usuario odoo
+  Razón: Conexión local sin contraseña
+  Archivo: /etc/postgresql/15/main/pg_hba.conf
+
+C. Configuración Odoo
+---------------------
+✓ db_filter: ^%d$
+  Razón: Filtrado automático por dominio
+
+✓ list_db: True
+  Razón: Permitir creación de DBs desde web
+
+✓ http_interface: 127.0.0.1
+  Razón: No exponer Odoo directamente
+
+D. Sistema
+----------
+✓ dnsutils: Instalado
+  Razón: Comando 'dig' para verificación DNS
+
+✓ Puertos longpolling únicos: 8072, 8073, 8074
+  Razón: Evitar conflictos entre ambientes
+
+
+========================================
+9. BASES DE DATOS
+========================================
+
+Nombre de BD por Dominio:
+- dev.bosoninnovation.com  → devbosoninnovationcom
+- test.bosoninnovation.com → testbosoninnovationcom
+- prod.bosoninnovation.com → prodbosoninnovationcom
+
+El filtro ^%d$ convierte el dominio:
+1. Quita el protocolo (https://)
+2. Quita los puntos (.)
+3. Quita los guiones (-)
+4. Resultado: devbosoninnovationcom
+
+Crear base de datos:
+1. Ir a https://dev.bosoninnovation.com
+2. Master Password: (ver /opt/odoo/MASTER_PASSWORDS.txt)
+3. Database Name: devbosoninnovationcom
+4. Email: admin@bosoninnovation.com
+5. Password: [tu contraseña de admin]
+6. Language: Spanish
+7. Country: España
+8. Demo Data: No
+
+
+========================================
+10. PROCESO DE INSTALACIÓN
+========================================
+
+Orden de Ejecución:
+-------------------
+1. 00_LIMPIAR_TODO.sh
+   - Elimina instalación anterior
+   - Limpia PostgreSQL
+   - Elimina configuraciones
+
+2. 01_INSTALAR_BASE.sh
+   - Instala PostgreSQL 15
+   - Instala dependencias (Python, dnsutils, etc.)
+   - Clona Odoo 18
+   - Crea entorno virtual
+   - Aplica parches (cbor2, gevent)
+
+3. 02_CONFIGURAR_AMBIENTES.sh
+   - Crea archivos odoo.conf para dev, test, prod
+   - Genera contraseñas maestras únicas
+   - Configura puertos y db_filter
+
+4. 03_CREAR_SERVICIOS.sh
+   - Crea servicios systemd
+   - Habilita inicio automático
+   - Inicia servicios
+
+5. 04_CONFIGURAR_NGINX.sh
+   - Instala Nginx
+   - Configura virtual hosts
+   - Configura reverse proxy
+
+6. 05_INSTALAR_SSL.sh
+   - Instala certbot
+   - Solicita certificados Let's Encrypt
+   - Configura renovación automática
+   - Habilita HTTPS
+
+7. 06_VERIFICAR_INSTALACION.sh
+   - Verifica servicios
+   - Comprueba puertos
+   - Verifica DNS
+   - Verifica SSL
+
+Tiempo estimado: 15-30 minutos
+
+
+========================================
+11. MANTENIMIENTO
+========================================
+
+Backups Recomendados:
+---------------------
+- Bases de datos: Diario (desde interfaz Odoo)
+- Archivos de configuración: Semanal
+- Módulos personalizados: Con cada cambio
+
+Actualizaciones:
+----------------
+- Sistema: apt-get update && apt-get upgrade
+- Odoo: git pull en /opt/odoo/odoo18
+- Certificados SSL: Automático via certbot.timer
+
+Monitoreo:
+----------
+- Logs: journalctl -u odoo-dev -f
+- Espacio en disco: df -h
+- Memoria: free -h
+- Procesos: htop
+
+Comandos Útiles:
+----------------
+Ver servicios:
+  systemctl status odoo-dev odoo-test odoo-prod
+
+Reiniciar servicios:
+  systemctl restart odoo-dev
+
+Ver logs en vivo:
+  journalctl -u odoo-dev -f
+  tail -f /var/log/odoo/odoo-dev.log
+
+Ver puertos:
+  ss -tlnp | grep -E ':(8069|8070|8071)'
+
+Ver certificados:
+  certbot certificates
+
+Renovar SSL manualmente:
+  certbot renew
+
+
+========================================
+12. TROUBLESHOOTING
+========================================
+
+Problema: Servicio no inicia
+Solución:
+  journalctl -u odoo-dev -n 100
+  Revisar /var/log/odoo/odoo-dev.log
+
+Problema: Puerto en uso
+Solución:
+  ss -tlnp | grep :8069
+  systemctl stop odoo-dev
+  systemctl start odoo-dev
+
+Problema: No accesible desde web
+Solución:
+  1. Verificar Nginx: systemctl status nginx
+  2. Verificar DNS: dig dev.bosoninnovation.com
+  3. Verificar firewall: ufw status
+  4. Verificar VPS firewall en panel Contabo
+
+Problema: Error de SSL
+Solución:
+  certbot renew
+  systemctl restart nginx
+
+Problema: Base de datos no aparece
+Solución:
+  1. Verificar db_filter en odoo.conf
+  2. Verificar nombre de BD coincide con filtro
+  3. Reiniciar servicio
+
+
+========================================
+13. INFORMACIÓN DEL SERVIDOR
+========================================
+
+VPS: Contabo
+IP Pública: 176.57.188.216
+DNS Provider: [Configurado para Boson Innovation]
+Sistema: Debian 12 (Bookworm)
+RAM: [Especificar]
+CPU: [Especificar]
+Disco: [Especificar]
+
+Dominios:
+- dev.bosoninnovation.com  → 176.57.188.216
+- test.bosoninnovation.com → 176.57.188.216
+- prod.bosoninnovation.com → 176.57.188.216
+
+
+========================================
+14. CONTACTOS Y SOPORTE
+========================================
+
+Odoo Community:
+- Documentación: https://www.odoo.com/documentation/18.0/
+- Forum: https://www.odoo.com/forum
+
+PostgreSQL:
+- Documentación: https://www.postgresql.org/docs/15/
+
+Nginx:
+- Documentación: https://nginx.org/en/docs/
+
+Let's Encrypt:
+- Documentación: https://letsencrypt.org/docs/
+
+Contabo:
+- Panel: https://my.contabo.com/
+- Soporte: support@contabo.com
+
+
+========================================
+FIN DEL DOCUMENTO
+========================================
+Versión: 1.0
+Última actualización: 2026-02-23
+Creado para: Boson Innovation

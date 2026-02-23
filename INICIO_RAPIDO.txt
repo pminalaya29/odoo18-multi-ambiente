@@ -1,0 +1,112 @@
+========================================
+INSTALACIÓN DE ODOO 18 - INICIO RÁPIDO
+========================================
+
+SCRIPTS DISPONIBLES:
+-------------------
+
+📋 README.md
+   - Documentación completa del proyecto
+   - Guía de uso y comandos útiles
+
+🧹 00_LIMPIAR_TODO.sh
+   - Elimina TODA la instalación de Odoo
+   - Elimina PostgreSQL, servicios, configuraciones
+   - Usar SOLO si quieres empezar desde cero
+
+🚀 INSTALAR_TODO.sh
+   - Script maestro que ejecuta TODO automáticamente
+   - Recomendado para instalación rápida
+   - Ejecutar: sudo bash INSTALAR_TODO.sh
+
+📦 01_INSTALAR_BASE.sh
+   - Instala PostgreSQL 15
+   - Instala dependencias del sistema
+   - Clona Odoo 18 y configura Python
+   - Aplica correcciones (cbor2, gevent)
+
+⚙️  02_CONFIGURAR_AMBIENTES.sh
+   - Crea configuraciones para dev, test, prod
+   - Genera contraseñas maestras únicas
+
+🔧 03_CREAR_SERVICIOS.sh
+   - Crea servicios systemd
+   - Inicia servicios automáticamente
+
+🌐 04_CONFIGURAR_NGINX.sh
+   - Configura Nginx como reverse proxy
+   - Prepara virtual hosts para los dominios
+
+🔒 05_INSTALAR_SSL.sh
+   - Instala certificados SSL de Let's Encrypt
+   - Configura HTTPS automáticamente
+
+✅ 06_VERIFICAR_INSTALACION.sh
+   - Verifica que todo esté funcionando
+   - Muestra estado de servicios y conectividad
+
+========================================
+INSTALACIÓN RÁPIDA:
+========================================
+
+1. Limpiar instalación anterior (si existe):
+   sudo bash 00_LIMPIAR_TODO.sh
+
+2. Instalar todo de una vez:
+   sudo bash INSTALAR_TODO.sh
+
+3. Ver contraseñas maestras:
+   sudo cat /opt/odoo/MASTER_PASSWORDS.txt
+
+4. Acceder a Odoo:
+   https://dev.bosoninnovation.com
+   https://test.bosoninnovation.com
+   https://prod.bosoninnovation.com
+
+========================================
+INSTALACIÓN PASO A PASO:
+========================================
+
+sudo bash 01_INSTALAR_BASE.sh
+sudo bash 02_CONFIGURAR_AMBIENTES.sh
+sudo bash 03_CREAR_SERVICIOS.sh
+sudo bash 04_CONFIGURAR_NGINX.sh
+sudo bash 05_INSTALAR_SSL.sh
+sudo bash 06_VERIFICAR_INSTALACION.sh
+
+========================================
+REQUISITOS PREVIOS:
+========================================
+
+✓ VPS con Debian 12
+✓ Mínimo 2 GB RAM (recomendado 4 GB)
+✓ Dominios configurados en DNS
+✓ Puertos 80 y 443 abiertos en firewall del proveedor VPS
+
+========================================
+COMANDOS ÚTILES:
+========================================
+
+Ver estado de servicios:
+  sudo systemctl status odoo-dev
+  sudo systemctl status odoo-test
+  sudo systemctl status odoo-prod
+
+Reiniciar servicios:
+  sudo systemctl restart odoo-dev
+
+Ver logs:
+  sudo journalctl -u odoo-dev -f
+  sudo tail -f /var/log/odoo/odoo-dev.log
+
+Ver contraseñas:
+  sudo cat /opt/odoo/MASTER_PASSWORDS.txt
+
+Verificar instalación:
+  sudo bash 06_VERIFICAR_INSTALACION.sh
+
+========================================
+SOPORTE:
+========================================
+
+Lee el archivo README.md para más información

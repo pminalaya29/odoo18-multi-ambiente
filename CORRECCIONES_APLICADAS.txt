@@ -1,0 +1,135 @@
+========================================
+CORRECCIONES APLICADAS A LOS SCRIPTS
+========================================
+Fecha: 2026-02-23
+
+PROBLEMA 1: Puerto 8072 duplicado
+----------------------------------
+Error:
+  OSError: [Errno 98] Address already in use: ('127.0.0.1', 8072)
+
+Causa:
+  Los servicios test y prod estaban intentando usar el mismo
+  puerto de longpolling que dev (8072)
+
+Solución aplicada:
+  ✓ Los scripts ya tenían los puertos correctos configurados
+  ✓ El problema era de la instalación anterior
+  ✓ Creado script CORREGIR_PUERTOS.sh para solucionar
+
+Puertos correctos:
+  - Dev:  8069 (http), 8072 (longpolling)
+  - Test: 8070 (http), 8073 (longpolling)
+  - Prod: 8071 (http), 8074 (longpolling)
+
+Cómo corregir instalación actual:
+  sudo bash CORREGIR_PUERTOS.sh
+
+
+PROBLEMA 2: Comando 'dig' no encontrado
+----------------------------------------
+Error:
+  /home/root29/05_INSTALAR_SSL.sh: line 26: dig: command not found
+
+Causa:
+  El paquete dnsutils no estaba instalado
+
+Soluciones aplicadas:
+  ✓ Actualizado 01_INSTALAR_BASE.sh para incluir dnsutils
+  ✓ Actualizado 05_INSTALAR_SSL.sh para:
+    - Instalar dnsutils automáticamente si falta
+    - Usar alternativas (nslookup, host) si dig no está
+    - Permitir continuar si no se puede verificar DNS
+  ✓ Actualizado 06_VERIFICAR_INSTALACION.sh con misma lógica
+
+Paquetes añadidos a 01_INSTALAR_BASE.sh:
+  - dnsutils
+  - curl
+
+
+========================================
+SCRIPTS ACTUALIZADOS:
+========================================
+
+✓ 01_INSTALAR_BASE.sh
+  - Añadido dnsutils a dependencias
+  - Añadido curl a dependencias
+
+✓ 05_INSTALAR_SSL.sh
+  - Instalación automática de dnsutils si falta
+  - Múltiples métodos de verificación DNS (dig, nslookup, host)
+  - Mejor manejo de errores
+  - Permite continuar si DNS no se puede verificar
+
+✓ 06_VERIFICAR_INSTALACION.sh
+  - Múltiples métodos de verificación DNS
+  - Mejor compatibilidad
+
+✓ NUEVO: CORREGIR_PUERTOS.sh
+  - Corrige puertos duplicados en instalación actual
+  - Verifica y actualiza configuraciones
+  - Reinicia servicios correctamente
+
+
+========================================
+CÓMO PROCEDER:
+========================================
+
+OPCIÓN A: Si ya tienes una instalación corriendo
+------------------------------------------------
+1. Corregir los puertos:
+   sudo bash CORREGIR_PUERTOS.sh
+
+2. Verificar que todo funciona:
+   sudo bash 06_VERIFICAR_INSTALACION.sh
+
+3. Si necesitas SSL, ejecuta:
+   sudo bash 05_INSTALAR_SSL.sh
+
+
+OPCIÓN B: Instalación desde cero (RECOMENDADO)
+----------------------------------------------
+1. Limpiar todo:
+   sudo bash 00_LIMPIAR_TODO.sh
+
+2. Instalar desde cero:
+   sudo bash INSTALAR_TODO.sh
+
+   O paso a paso:
+   sudo bash 01_INSTALAR_BASE.sh
+   sudo bash 02_CONFIGURAR_AMBIENTES.sh
+   sudo bash 03_CREAR_SERVICIOS.sh
+   sudo bash 04_CONFIGURAR_NGINX.sh
+   sudo bash 05_INSTALAR_SSL.sh
+   sudo bash 06_VERIFICAR_INSTALACION.sh
+
+
+========================================
+VERIFICAR ESTADO ACTUAL:
+========================================
+
+Ver servicios:
+  sudo systemctl status odoo-dev
+  sudo systemctl status odoo-test
+  sudo systemctl status odoo-prod
+
+Ver puertos:
+  ss -tlnp | grep -E ':(8069|8070|8071|8072|8073|8074)'
+
+Ver logs:
+  sudo journalctl -u odoo-dev -n 50
+  sudo journalctl -u odoo-test -n 50
+  sudo journalctl -u odoo-prod -n 50
+
+Ver configuración de puertos:
+  grep longpolling_port /opt/odoo/*/odoo.conf
+
+
+========================================
+NOTAS IMPORTANTES:
+========================================
+
+1. Los scripts nuevos YA INCLUYEN todas las correcciones
+2. Para instalación nueva, NO necesitas CORREGIR_PUERTOS.sh
+3. El script CORREGIR_PUERTOS.sh es SOLO para instalación actual
+4. Se recomienda hacer instalación desde cero para evitar problemas

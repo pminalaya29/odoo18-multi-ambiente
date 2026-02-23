@@ -1,0 +1,22 @@
+# Archivos temporales y backups
+*.backup
+*.backup.*
+*.log
+*.tmp
+*.swp
+*~
+
+# Archivos de configuración con contraseñas
+MASTER_PASSWORDS.txt
+
+# Directorios de instalación de Odoo (no subir al repo)
+odoo18/
+venv/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos de edición
+*.bak
+*.old
